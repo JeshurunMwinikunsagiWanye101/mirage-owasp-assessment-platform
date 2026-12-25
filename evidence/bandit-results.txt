@@ -1,0 +1,10 @@
+﻿bandit : [tester]	WARNING	nosec encountered (B105), but no failed test on file src\owasp_workbench\app.py:140
+At line:8 char:171
++ ... utf8 evidence\lint-results.txt; bandit -r src samples -q 2>&1 | Out-S ...
++                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([tester]	WARNIN...ench\app.py:140:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[tester]	WARNING	nosec encountered (B105), but no failed test on file src\owasp_workbench\app.py:141
+[tester]	WARNING	nosec encountered (B105), but no failed test on file src\owasp_workbench\app.py:140
+

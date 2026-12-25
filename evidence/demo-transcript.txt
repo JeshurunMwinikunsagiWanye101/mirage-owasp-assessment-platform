@@ -1,0 +1,13 @@
+Mirage OWASP Workbench — demonstration (synthetic, authorised local data only)
+
+LOGIN analyst -> HTTP 200
+ASSESSMENT #1 created: SYNTHETIC DEMO — Local Training App Assessment
+FINDING #1 [A05 HIGH] [EXAMPLE] Missing security headers on training app
+FINDING #2 [A01 CRITICAL] [EXAMPLE] Broken access control on demo resource
+FINDING #3 [A07 HIGH] [EXAMPLE] Authentication failures — no lockout in training scenario
+HEADER-CHECK suggested=6 persisted=6 (training app headers, in-process)
+DEPENDENCY-REPORT summary={"dependencies": 2, "vulnerabilities": 1, "vulnerable_dependencies": ["example-lib-old"], "by_severity": {"HIGH": 1}} persisted=1
+RETEST finding #1: remediation -> retest passed -> CLOSED
+STATS {"assessments": 1, "findings": 10, "retests": 1, "by_severity": {"CRITICAL": 1, "HIGH": 3, "LOW": 3, "MEDIUM": 3}, "by_status": {"CLOSED": 1, "OPEN": 9}, "by_owasp": {"A01": 1, "A05": 7, "A06": 1, "A07": 1}}
+REPORT written: evidence/sample-assessment-report.md (2261 chars)
+DASHBOARD GET / -> HTTP 200 contains_owasp=True
