@@ -10,6 +10,7 @@ it performs no network requests and cannot scan third-party systems.
 from __future__ import annotations
 
 import html
+import time
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -17,7 +18,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .config import Settings
-from .db import audit, connect, utc_now
+from .db import audit, connect, expiry_timestamp, utc_now
 from .domain import (
     OWASP_TOP10_2021,
     DomainError,
@@ -77,12 +78,9 @@ class DependencyReportIn(BaseModel):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    seed_passwords = settings.require_seed_passwords()  # fail fast before opening the DB
     conn = connect(settings.db_path)
-    seed_users(conn, {
-        "admin": settings.seed_password_admin,
-        "analyst": settings.seed_password_analyst,
-        "viewer": settings.seed_password_viewer,
-    })
+    seed_users(conn, seed_passwords)
     app = FastAPI(title="Mirage OWASP Assessment Workbench")
     app.state.connection = conn
 
@@ -92,7 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="Missing bearer token")
         row = conn.execute(
             "SELECT u.username, u.role FROM sessions s JOIN users u ON u.username = s.username "
-            "WHERE s.token_digest = ?", (token_digest(header[7:].strip()),)).fetchone()
+            "WHERE s.token_digest = ? AND s.expires_at > ?", (token_digest(header[7:].strip()), utc_now())).fetchone()
         if row is None:
             raise HTTPException(status_code=401, detail="Invalid or expired session")
         return dict(row)
@@ -126,15 +124,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         conn.commit()
         return get_finding(int(cur.lastrowid))
 
+    _login_failures: dict[str, tuple[int, float]] = {}
+
+    def _login_locked(username: str) -> bool:
+        _count, locked_until = _login_failures.get(username, (0, 0.0))
+        return locked_until > time.monotonic()
+
+    def _record_failed_login(username: str) -> None:
+        count, _locked_until = _login_failures.get(username, (0, 0.0))
+        count += 1
+        locked_until = time.monotonic() + settings.login_lockout_seconds if count >= settings.login_max_attempts else 0.0
+        _login_failures[username] = (count, locked_until)
+
     @app.post("/api/auth/login")
     def login(payload: LoginIn) -> dict[str, Any]:
+        if _login_locked(payload.username):
+            raise HTTPException(status_code=429, detail="Too many failed login attempts; try again later")
         row = conn.execute("SELECT username, role, password_hash FROM users WHERE username = ?",
                            (payload.username,)).fetchone()
         if row is None or not verify_password(payload.password, row["password_hash"]):
+            _record_failed_login(payload.username)
             raise HTTPException(status_code=401, detail="Invalid username or password")
+        _login_failures.pop(payload.username, None)
         token = new_session_token()
-        conn.execute("INSERT INTO sessions(token_digest, username, created_at) VALUES (?, ?, ?)",
-                     (token_digest(token), row["username"], utc_now()))
+        conn.execute("INSERT INTO sessions(token_digest, username, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                     (token_digest(token), row["username"], utc_now(), expiry_timestamp(settings.session_ttl_seconds)))
         conn.commit()
         audit(conn, row["username"], "LOGIN", "user", row["username"])
         return {"access_token": token, "token_type": "bearer",  # nosec B105

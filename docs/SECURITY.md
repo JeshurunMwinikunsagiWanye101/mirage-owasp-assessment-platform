@@ -11,3 +11,10 @@ This workbench manages **authorised** assessments only — synthetic examples, t
 
 ## References
 OWASP Top 10 2021 (https://owasp.org/Top10/2021/) — edition pinned in `domain.OWASP_TOP10_2021` because the catalogue is revised periodically.
+
+## Post-audit hardening (SEC-01/SEC-02)
+
+- No coded default credentials: seed passwords must come from environment variables; create_app fails fast before opening the database if unset.
+- Sessions expire (OWASP_SESSION_TTL_SECONDS, default 28800, bounded 60..604800) and are enforced on every authenticated request; legacy tokens without expiry are rejected.
+- Login throttling: OWASP_LOGIN_MAX_ATTEMPTS consecutive failures (default 5) lock the account for OWASP_LOGIN_LOCKOUT_SECONDS (default 300) with HTTP 429.
+
