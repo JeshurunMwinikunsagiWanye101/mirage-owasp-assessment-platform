@@ -41,6 +41,12 @@ python scripts/run_demo.py
 ```
 Evidence: [evidence/demo-transcript.txt](evidence/demo-transcript.txt) · [evidence/sample-assessment-report.md](evidence/sample-assessment-report.md)
 
+### Screenshot — assessment workbench dashboard (seeded synthetic data)
+
+![OWASP Assessment Workbench dashboard — OWASP Top 10 (2021) catalogue and assessments table](docs/screenshots/dashboard.png)
+
+*Genuine capture from the running application seeded with the bundled synthetic demonstration assessment.*
+
 ## Testing
 ```powershell
 python -m pytest -q
