@@ -1,5 +1,7 @@
 # Mirage OWASP Web Application Security Assessment Workbench
 
+[![CI](https://github.com/JeshurunMwinikunsagiWanye101/mirage-owasp-assessment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/JeshurunMwinikunsagiWanye101/mirage-owasp-assessment-platform/actions/workflows/ci.yml)
+
 **Mirage — Cybersecurity Analyst | SOC Operations | Digital Forensics | Detection Engineering | DevSecOps | Application Security**
 
 Status: **Complete — tested locally (see Testing)**
