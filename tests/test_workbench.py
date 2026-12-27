@@ -26,7 +26,7 @@ from owasp_workbench.domain import (
 
 @pytest.fixture()
 def client(tmp_path: Path) -> TestClient:
-    return TestClient(create_app(Settings.from_env(root=ROOT, db_path=tmp_path / "t.db")))
+    return TestClient(create_app(Settings.from_env(root=ROOT, db_path=tmp_path / "t.db", seed_passwords={"admin": "MirageAdmin!2026", "analyst": "MirageAnalyst!2026", "viewer": "MirageViewer!2026"})))
 
 
 def auth(client: TestClient, username: str, password: str) -> dict[str, str]:
@@ -174,3 +174,51 @@ def test_rbac_and_validation(client: TestClient, analyst: dict[str, str]) -> Non
 def test_dashboard(client: TestClient) -> None:
     resp = client.get("/")
     assert resp.status_code == 200 and "OWASP Top 10 (2021)" in resp.text
+
+
+# --- Audit remediation regression tests (SEC-01 credentials / SEC-02 sessions) ---
+
+def _remediation_passwords() -> dict[str, str]:
+    return {"admin": "MirageAdmin!2026", "analyst": "MirageAnalyst!2026", "viewer": "MirageViewer!2026"}
+
+
+def test_missing_seed_passwords_fail_fast(tmp_path, monkeypatch) -> None:
+    for role in ("ADMIN", "ANALYST", "VIEWER"):
+        monkeypatch.delenv(f"OWASP_{role}_PASSWORD", raising=False)
+    settings = Settings.from_env(root=ROOT, db_path=tmp_path / "nocreds.db")
+    with pytest.raises(RuntimeError, match="Missing required environment"):
+        settings.require_seed_passwords()
+    with pytest.raises(RuntimeError, match="Missing required environment"):
+        create_app(settings)
+
+
+def test_session_expiry_enforced(tmp_path) -> None:
+    settings = Settings.from_env(root=ROOT, db_path=tmp_path / "expiry.db",
+                                 seed_passwords=_remediation_passwords())
+    app = create_app(settings)
+    client = TestClient(app)
+    login = client.post("/api/auth/login", json={"username": "analyst", "password": "MirageAnalyst!2026"})
+    assert login.status_code == 200, login.text
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get("/api/assessments", headers=headers).status_code == 200
+    app.state.connection.execute(
+        "UPDATE sessions SET expires_at = '2000-01-01T00:00:00Z'")
+    app.state.connection.commit()
+    assert client.get("/api/assessments", headers=headers).status_code == 401
+
+
+def test_login_throttling_locks_out(tmp_path) -> None:
+    import time as _time
+
+    settings = Settings.from_env(root=ROOT, db_path=tmp_path / "throttle.db",
+                                 seed_passwords=_remediation_passwords(),
+                                 login_max_attempts=3, login_lockout_seconds=1)
+    client = TestClient(create_app(settings))
+    for _ in range(3):
+        resp = client.post("/api/auth/login", json={"username": "analyst", "password": "wrong-password"})
+        assert resp.status_code == 401
+    locked = client.post("/api/auth/login", json={"username": "analyst", "password": "MirageAnalyst!2026"})
+    assert locked.status_code == 429
+    _time.sleep(1.2)
+    ok = client.post("/api/auth/login", json={"username": "analyst", "password": "MirageAnalyst!2026"})
+    assert ok.status_code == 200

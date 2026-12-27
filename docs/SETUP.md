@@ -26,3 +26,8 @@ python -m pytest -q
 - `POST /api/findings/{id}/transition`, `POST /api/findings/{id}/retests`
 - `POST /api/header-check` (supplied headers only), `POST /api/dependency-report`
 - `GET /api/stats`, `GET /api/assessments/{id}/report`, `GET /`
+
+## First-run credentials (audit remediation, SEC-01/SEC-02)
+
+There are no default passwords. Before starting the server, set OWASP_ADMIN_PASSWORD, OWASP_ANALYST_PASSWORD and OWASP_VIEWER_PASSWORD in your shell environment (see .env.example for placeholders + optional OWASP_SESSION_TTL_SECONDS / OWASP_LOGIN_MAX_ATTEMPTS / OWASP_LOGIN_LOCKOUT_SECONDS). The app fails fast with a clear message if they are missing. Sessions expire after the TTL (default 8h); repeated failed logins trigger a temporary lockout (429). Tests/demos inject isolated lab passwords explicitly via Settings(seed_passwords=...) against temporary databases only.
+
